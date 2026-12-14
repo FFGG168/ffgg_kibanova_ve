@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Цены товаров</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="{{ url_for('static', filename='script.js') }}" defer></script>
+</head>
+<body>
+    <header>
+        <h1>Цены товаров</h1>
+    </header>
+    <section class="layout">
+        <aside>
+            <button type="button" data-url="/api/value/mean">Средняя цена</button>
+            <button type="button" data-url="/api/value/median">Медиана</button>
+            <button type="button" data-url="/api/value/prices">Количество цен</button>
+            <button type="button" data-url="/api/chart/histogram" data-type="image">Распределение цен</button>
+            <button type="button" data-url="/api/chart/bar" data-type="image">Средняя цена по категориям</button>
+            <button type="button" id="clear">Очистить</button>
+        </aside>
+        <main id="result">
+            <p>Выберите показатель или график.</p>
+        </main>
+    </section>
+    <footer>Данные из student_task</footer>
+</body>
+</html>
