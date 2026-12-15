@@ -1,19 +1,44 @@
 import os
+import sys
+from getpass import getpass
 from io import BytesIO
 
 import matplotlib
 import pandas as pd
 from flask import Flask, jsonify, render_template, send_file
-from sqlalchemy import create_engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import URL, create_engine
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 app = Flask(__name__)
-ENGINE = create_engine(os.getenv(
-    "DATABASE_URL", "postgresql+psycopg2://postgres@localhost:5435/student_task"
-))
+
+
+def database_url():
+    configured_url = os.getenv("DATABASE_URL")
+    if configured_url:
+        return configured_url
+
+    port = os.getenv("PGPORT")
+    password = os.getenv("PGPASSWORD")
+    if __name__ == "__main__" and sys.stdin.isatty():
+        if port is None:
+            port = input("Порт PostgreSQL [5435]: ").strip()
+        if password is None:
+            password = getpass("Пароль PostgreSQL: ")
+
+    return URL.create(
+        "postgresql+psycopg2",
+        username=os.getenv("PGUSER", "postgres"),
+        password=password,
+        host=os.getenv("PGHOST", "127.0.0.1"),
+        port=int(port or "5435"),
+        database=os.getenv("PGDATABASE", "student_task"),
+    )
+
+
+ENGINE = create_engine(database_url(), connect_args={"connect_timeout": 5})
 
 
 def load_prices():
@@ -89,7 +114,18 @@ def chart(kind):
 
 @app.errorhandler(SQLAlchemyError)
 def database_error(error):
-    return jsonify(error="Не удалось получить данные из student_task."), 500
+    original = getattr(error, "orig", None)
+    code = getattr(original, "pgcode", None)
+    detail = str(original).lower()
+    if code == "28P01" or "password" in detail or "парол" in detail:
+        return jsonify(error="PostgreSQL не принял пароль. Перезапустите приложение и введите пароль из настроек базы."), 503
+    if code == "3D000" or ("database" in detail and "does not exist" in detail):
+        return jsonify(error=f"База {ENGINE.url.database} не найдена. Проверьте подключение из Task 5."), 503
+    if code in ("42P01", "42703"):
+        return jsonify(error="Проверьте таблицы products и prices и их столбцы в базе student_task из Task 5."), 500
+    if isinstance(error, OperationalError):
+        return jsonify(error=f"Не удалось подключиться к PostgreSQL на {ENGINE.url.host}:{ENGINE.url.port}. Проверьте контейнер и его порт."), 503
+    return jsonify(error="Не удалось выполнить запрос к PostgreSQL."), 500
 
 
 if __name__ == "__main__":
